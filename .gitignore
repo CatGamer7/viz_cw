@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+# Model artifacts (regenerate with train.py)
+model/*.joblib
+!model/.gitkeep
+
+# Data (large; keep out of repo, but track the folder)
+data/*
+!data/.gitkeep
+
+# Env
+.env
+.env.local
+
+# Docker
+pgdata/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+/arch

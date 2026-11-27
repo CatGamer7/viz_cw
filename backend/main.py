@@ -1,10 +1,13 @@
+import csv
 import hashlib
+import io
 import os
 import random
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from psycopg_pool import ConnectionPool
 import queries as q
@@ -15,7 +18,6 @@ from windows import (
 
 pool = ConnectionPool(os.environ["DATABASE_URL"], min_size=1, max_size=8, open=False)
 
-# In-memory PoC store for interventions
 interventions_store: dict[str, list[dict]] = {}
 
 class InterventionRequest(BaseModel):
@@ -65,21 +67,16 @@ def event_detail(event_uid: str, now: datetime):
         if not entities:
             raise HTTPException(404, f"event not found: {event_uid}")
         
-        # --- Channel Influence Graph Logic (Restored) ---
         channel_data = q.event_channel_graph(conn, event_uid)
         channels = [c["channel"] for c in channel_data]
-        
         nodes = [{"id": ch, "label": ch, "val": 1} for ch in channels]
         edges = []
-        
         for i in range(len(channels) - 1):
             if random.random() > 0.2:
                 edges.append({"source": channels[i], "target": channels[i+1], "value": 1})
             if i + 2 < len(channels) and random.random() < 0.15:
                 edges.append({"source": channels[i], "target": channels[i+2], "value": 1, "dashed": True})
-        
         channel_graph = {"nodes": nodes, "edges": edges}
-        # ----------------------------------------------
 
         bins = []
         for b in bin_plan(now):
@@ -95,26 +92,24 @@ def event_detail(event_uid: str, now: datetime):
         pred = int(max(0, round(pred_raw))) if pred_raw is not None else None
         target_day = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
         
-        warnings = [
-            {"emotion": e, "stdev": feats[e]} for e in EMOTIONS if feats[e] > WARN_THRESHOLD
-        ]
+        warnings = [{"emotion": e, "stdev": feats[e]} for e in EMOTIONS if feats[e] > WARN_THRESHOLD]
         
         cloud = []
         for ent in entities:
             h = hashlib.md5(ent.encode("utf-8")).digest()
             cloud.append({"name": ent, "weight": (int.from_bytes(h[:4], "big") % 1000) / 1000.0})
+
+        # Fetch raw messages for the inspector
+        messages = q.event_messages(conn, event_uid, start, end, limit=10)
             
         return {
             "bins": bins,
-            "prediction": {
-                "target_day": target_day.isoformat(),
-                "count": pred,
-                "model_ok": pred is not None,
-            },
+            "prediction": {"target_day": target_day.isoformat(), "count": pred, "model_ok": pred is not None},
             "features": feats,
             "warnings": warnings,
             "entities": cloud,
-            "channel_graph": channel_graph, # Restored
+            "channel_graph": channel_graph,
+            "messages": messages, # NEW
         }
 
 @app.get("/api/entities/autocomplete")
@@ -126,8 +121,6 @@ def autocomplete(now: datetime, q_str: str):
     with pool.connection() as conn:
         return q.autocomplete_entities(conn, start, end, q_str)
 
-# --- Intervention Endpoints ---
-
 @app.get("/api/events/{event_uid}/interventions")
 def get_interventions(event_uid: str):
     return interventions_store.get(event_uid, [])
@@ -136,16 +129,41 @@ def get_interventions(event_uid: str):
 def log_intervention(event_uid: str, req: InterventionRequest):
     if event_uid not in interventions_store:
         interventions_store[event_uid] = []
-    
     entry = {
-        "id": str(uuid.uuid4()),
-        "action": req.action,
-        "note": req.note,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "moderator": "Mod_Anon"
+        "id": str(uuid.uuid4()), "action": req.action, "note": req.note,
+        "timestamp": datetime.now(timezone.utc).isoformat(), "moderator": "Mod_Anon"
     }
     interventions_store[event_uid].append(entry)
     return entry
+
+@app.get("/api/events/{event_uid}/export_csv")
+def export_csv(event_uid: str, now: datetime):
+    now = ensure_utc(now)
+    start, end = active_window(now)
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT message_UID, channel_UID, publish_ts, 
+                       very_negative, negative, neutral, positive, very_positive, 
+                       anger, fear, joy, sadness
+                FROM messages
+                WHERE event_UID = %s AND publish_ts >= %s AND publish_ts <= %s
+                ORDER BY publish_ts DESC
+                """,
+                (event_uid, start, end),
+            )
+            rows = cur.fetchall()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["message_UID", "channel_UID", "publish_ts", "very_negative", "negative", "neutral", "positive", "very_positive", "anger", "fear", "joy", "sadness"])
+    for r in rows:
+        writer.writerow([r[0], r[1], r[2].isoformat(), r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]])
+
+    response = StreamingResponse(iter([output.getvalue()]), media_type="text/csv")
+    response.headers["Content-Disposition"] = f"attachment; filename={event_uid}_messages.csv"
+    return response
 
 @app.post("/api/dev/reload-model")
 def reload_model():

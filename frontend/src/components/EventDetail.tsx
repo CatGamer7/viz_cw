@@ -11,9 +11,10 @@ interface Props {
   detail: DetailResponse | null;
   loading: boolean;
   onClear: () => void;
+  now: Date;
 }
 
-export default function EventDetail({ eventUID, detail, loading, onClear }: Props) {
+export default function EventDetail({ eventUID, detail, loading, onClear, now }: Props) {
   if (loading) {
     return (
       <div className="card my-3 p-5 text-center text-muted detail-card">
@@ -68,7 +69,7 @@ export default function EventDetail({ eventUID, detail, loading, onClear }: Prop
 
         {/* Bottom-Right: Widget 6 (Export & Data Inspector) */}
         <div className="widget-cell">
-          <ExportAndDataInspector detail={detail} eventUID={eventUID} />
+          <ExportAndDataInspector detail={detail} eventUID={eventUID} now={now} />
         </div>
       </div>
     </div>

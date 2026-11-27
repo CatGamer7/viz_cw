@@ -90,7 +90,8 @@ export default function App() {
           eventUID={selectedUID} 
           detail={detail} 
           loading={detailLoading} 
-          onClear={() => setSelectedUID(null)} 
+          onClear={() => setSelectedUID(null)}
+          now={now}
         />
       )}
     </div>

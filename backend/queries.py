@@ -85,7 +85,6 @@ def event_entities(conn, event_uid: str) -> list[str]:
         return list(row[0]) if row and row[0] else []
 
 def event_channel_graph(conn, event_uid: str) -> list[dict]:
-    """Fetch channels ordered by their first appearance timestamp for an event."""
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -98,6 +97,31 @@ def event_channel_graph(conn, event_uid: str) -> list[dict]:
             (event_uid,),
         )
         return [{"channel": r[0], "first_ts": r[1].isoformat()} for r in cur.fetchall()]
+
+def event_messages(conn, event_uid: str, start: datetime, end: datetime, limit: int = 10) -> list[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT message_UID, channel_UID, publish_ts, 
+                   very_negative, negative, neutral, positive, very_positive, 
+                   anger, fear, joy, sadness
+            FROM messages
+            WHERE event_UID = %s AND publish_ts >= %s AND publish_ts <= %s
+            ORDER BY publish_ts DESC
+            LIMIT %s
+            """,
+            (event_uid, start, end, limit),
+        )
+        return [
+            {
+                "message_UID": r[0],
+                "channel_UID": r[1],
+                "publish_ts": r[2].isoformat(),
+                "sentiment": {"very_negative": r[3], "negative": r[4], "neutral": r[5], "positive": r[6], "very_positive": r[7]},
+                "emotions": {"anger": r[8], "fear": r[9], "joy": r[10], "sadness": r[11]}
+            }
+            for r in cur.fetchall()
+        ]
 
 def autocomplete_entities(conn, start: datetime, end: datetime, q: str) -> list[dict]:
     with conn.cursor() as cur:

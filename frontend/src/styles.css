@@ -117,3 +117,38 @@ body {
   transition: color .2s ease, transform .2s ease;
 }
 .cloud-word:hover { color: #ffb020; transform: scale(1.05); }
+
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  /* Hide everything except the drill-down grid */
+  .clock-bar, .counter-card, .my-2.position-relative, .top-events-bar, .alert {
+    display: none !important;
+  }
+  .app-root {
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+  .drilldown-grid {
+    display: block !important;
+  }
+  .drilldown-widgets {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 1rem !important;
+  }
+  .detail-card {
+    background: white !important;
+    border: 1px solid #ccc !important;
+    color: black !important;
+    break-inside: avoid;
+  }
+  .text-muted, .text-warning, .text-light, .text-body-secondary {
+    color: #333 !important;
+  }
+  .badge {
+    border: 1px solid #ccc !important;
+  }
+}

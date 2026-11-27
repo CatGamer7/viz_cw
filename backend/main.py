@@ -1,17 +1,26 @@
 import hashlib
 import os
 import random
+import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 from psycopg_pool import ConnectionPool
-import queries as queries_module  # <-- Renamed import to avoid shadowing the 'q' parameter
+import queries as q
 from inference import holder
 from windows import (
     EMOTIONS, WARN_THRESHOLD, active_window, bin_plan, ensure_utc, lag_window,
 )
 
 pool = ConnectionPool(os.environ["DATABASE_URL"], min_size=1, max_size=8, open=False)
+
+# In-memory PoC store for interventions
+interventions_store: dict[str, list[dict]] = {}
+
+class InterventionRequest(BaseModel):
+    action: str
+    note: str | None = None
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -36,9 +45,9 @@ def dashboard(now: datetime, entity: str | None = None):
     start, end = active_window(now)
     lag_start, lag_end = lag_window(now)
     with pool.connection() as conn:
-        cur_s = queries_module.counter_block(conn, start, end)
-        lag_s = queries_module.counter_block(conn, lag_start, lag_end)
-        tops = queries_module.top_events(conn, start, end, entity)
+        cur_s = q.counter_block(conn, start, end)
+        lag_s = q.counter_block(conn, lag_start, lag_end)
+        tops = q.top_events(conn, start, end, entity)
         counters = {
             k: {"current": cur_s[k], "lag_6h": lag_s[k], "delta": cur_s[k] - lag_s[k]}
             for k in cur_s
@@ -50,14 +59,14 @@ def event_detail(event_uid: str, now: datetime):
     now = ensure_utc(now)
     start, end = active_window(now)
     with pool.connection() as conn:
-        day_counts = queries_module.event_day_counts(conn, event_uid, start, end)
-        feats = queries_module.event_features(conn, event_uid, start, end)
-        entities = queries_module.event_entities(conn, event_uid)
+        day_counts = q.event_day_counts(conn, event_uid, start, end)
+        feats = q.event_features(conn, event_uid, start, end)
+        entities = q.event_entities(conn, event_uid)
         if not entities:
             raise HTTPException(404, f"event not found: {event_uid}")
         
-        # --- Channel Influence Graph Mocking ---
-        channel_data = queries_module.event_channel_graph(conn, event_uid)
+        # --- Channel Influence Graph Logic (Restored) ---
+        channel_data = q.event_channel_graph(conn, event_uid)
         channels = [c["channel"] for c in channel_data]
         
         nodes = [{"id": ch, "label": ch, "val": 1} for ch in channels]
@@ -70,7 +79,7 @@ def event_detail(event_uid: str, now: datetime):
                 edges.append({"source": channels[i], "target": channels[i+2], "value": 1, "dashed": True})
         
         channel_graph = {"nodes": nodes, "edges": edges}
-        # ---------------------------------------
+        # ----------------------------------------------
 
         bins = []
         for b in bin_plan(now):
@@ -105,17 +114,38 @@ def event_detail(event_uid: str, now: datetime):
             "features": feats,
             "warnings": warnings,
             "entities": cloud,
-            "channel_graph": channel_graph,
+            "channel_graph": channel_graph, # Restored
         }
 
 @app.get("/api/entities/autocomplete")
-def autocomplete(now: datetime, q: str):  # <-- 'q' matches frontend api.ts perfectly
-    q = q.strip()
-    if len(q) < 2:
+def autocomplete(now: datetime, q_str: str):
+    q_str = q_str.strip()
+    if len(q_str) < 2:
         return []
     start, end = active_window(ensure_utc(now))
     with pool.connection() as conn:
-        return queries_module.autocomplete_entities(conn, start, end, q)
+        return q.autocomplete_entities(conn, start, end, q_str)
+
+# --- Intervention Endpoints ---
+
+@app.get("/api/events/{event_uid}/interventions")
+def get_interventions(event_uid: str):
+    return interventions_store.get(event_uid, [])
+
+@app.post("/api/events/{event_uid}/intervene")
+def log_intervention(event_uid: str, req: InterventionRequest):
+    if event_uid not in interventions_store:
+        interventions_store[event_uid] = []
+    
+    entry = {
+        "id": str(uuid.uuid4()),
+        "action": req.action,
+        "note": req.note,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "moderator": "Mod_Anon"
+    }
+    interventions_store[event_uid].append(entry)
+    return entry
 
 @app.post("/api/dev/reload-model")
 def reload_model():

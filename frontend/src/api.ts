@@ -1,5 +1,5 @@
 import type {
-  AutocompleteHit, DashboardResponse, DetailResponse, Meta,
+  AutocompleteHit, DashboardResponse, DetailResponse, Intervention, Meta,
 } from "./types";
 
 async function json<T>(url: string): Promise<T> {
@@ -24,4 +24,19 @@ export function fetchDetail(eventUID: string, now: string) {
 export function fetchAutocomplete(now: string, q: string) {
   const p = new URLSearchParams({ now, q });
   return json<AutocompleteHit[]>(`/api/entities/autocomplete?${p}`);
+}
+
+export function fetchInterventions(eventUID: string) {
+  return json<Intervention[]>(`/api/events/${encodeURIComponent(eventUID)}/interventions`);
+}
+
+export function postIntervention(eventUID: string, action: string, note: string | null) {
+  return fetch(`/api/events/${encodeURIComponent(eventUID)}/intervene`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, note }),
+  }).then((r) => {
+    if (!r.ok) throw new Error(`Intervention failed: ${r.status}`);
+    return r.json() as Promise<Intervention>;
+  });
 }

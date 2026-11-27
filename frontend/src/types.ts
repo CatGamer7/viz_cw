@@ -11,9 +11,13 @@ export interface Prediction { target_day: string; count: number | null; model_ok
 export interface Warning { emotion: string; stdev: number; }
 export interface WordEntity { name: string; weight: number; }
 
-export interface GraphNode { id: string; label: string; val: number; }
-export interface GraphEdge { source: string; target: string; value: number; dashed?: boolean; }
-export interface ChannelGraph { nodes: GraphNode[]; edges: GraphEdge[]; }
+export interface Intervention {
+  id: string;
+  action: string;
+  note?: string;
+  timestamp: string;
+  moderator: string;
+}
 
 export interface DetailResponse {
   bins: Bin[];
@@ -21,7 +25,6 @@ export interface DetailResponse {
   features: Record<string, number>;
   warnings: Warning[];
   entities: WordEntity[];
-  channel_graph: ChannelGraph;
 }
 
 export interface AutocompleteHit { entity: string; event_count: number; }

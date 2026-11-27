@@ -8,7 +8,9 @@ import TopEventsBar from "./components/TopEventsBar";
 import EventDetail from "./components/EventDetail";
 
 export default function App() {
-  const [now, setNow] = useState<Date | null>(null);
+  // 1. Hardcoded default date.
+  const [now, setNow] = useState<Date>(new Date("2024-06-01T12:00:00Z"));
+  
   const [bounds, setBounds] = useState<{ min: Date | null; max: Date | null }>({
     min: null, max: null,
   });
@@ -24,7 +26,7 @@ export default function App() {
   const dashReq = useRef(0);
   const detailReq = useRef(0);
 
-  // Bootstrap: load time bounds, start at data max so first screen isn't empty.
+  // Bootstrap: ONLY fetch bounds. DO NOT call setNow here!
   useEffect(() => {
     fetchMeta()
       .then((m) => {
@@ -32,14 +34,12 @@ export default function App() {
           min: m.min_ts ? new Date(m.min_ts) : null,
           max: m.max_ts ? new Date(m.max_ts) : null,
         });
-        setNow(m.max_ts ? new Date(m.max_ts) : new Date());
       })
       .catch((e) => setError(String(e)));
   }, []);
 
-  // Dashboard fetch.
+  // Dashboard fetch. Fires immediately because 'now' is initialized.
   useEffect(() => {
-    if (!now) return;
     const id = ++dashReq.current;
     setDashLoading(true);
     fetchDashboard(now.toISOString(), entity)
@@ -58,7 +58,7 @@ export default function App() {
 
   // Detail fetch.
   useEffect(() => {
-    if (!now || !selectedUID) { setDetail(null); return; }
+    if (!selectedUID) { setDetail(null); return; }
     const id = ++detailReq.current;
     setDetailLoading(true);
     fetchDetail(selectedUID, now.toISOString())
@@ -66,14 +66,6 @@ export default function App() {
       .catch((e) => { if (id === detailReq.current) setError(String(e)); })
       .finally(() => { if (id === detailReq.current) setDetailLoading(false); });
   }, [now, selectedUID]);
-
-  if (!now) {
-    return (
-      <div className="d-flex vh-100 align-items-center justify-content-center">
-        <span className="spinner-border text-warning" />
-      </div>
-    );
-  }
 
   const rootClassName = selectedUID 
     ? "container-fluid py-3 app-root drill-down-active" 

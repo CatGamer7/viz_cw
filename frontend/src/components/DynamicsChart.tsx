@@ -72,8 +72,8 @@ export default function DynamicsChart({ bins, prediction }: Props) {
       plot_bgcolor: "rgba(0,0,0,0)",
       font: { color: "#e6e6e6" },
       template: "plotly_dark",
-      margin: { l: 40, r: 20, t: 30, b: 40 },
-      height: 280,
+      margin: { l: 40, r: 20, t: 20, b: 30 },
+      height: 200,
       bargap: 0.2,
       yaxis: { title: "messages", gridcolor: "rgba(255,255,255,0.06)", rangemode: "tozero" },
       xaxis: {

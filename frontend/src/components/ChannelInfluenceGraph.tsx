@@ -10,13 +10,17 @@ export default function ChannelInfluenceGraph({ detail }: Props) {
   const fgRef = useRef<any>();
   const { nodes, edges } = detail.channel_graph || { nodes: [], edges: [] };
 
+  // Manual zoom and pan, bypassing zoomToFit entirely
   useEffect(() => {
     if (fgRef.current && nodes.length > 0) {
-      setTimeout(() => {
-        fgRef.current.zoomToFit(400);
-      }, 100);
+      const timer = setTimeout(() => {
+        if (fgRef.current) {
+          fgRef.current.zoom(1, 400);
+        }
+      }, 800);
+      return () => clearTimeout(timer);
     }
-  }, [nodes]);
+  }, [nodes, edges]);
 
   if (nodes.length === 0) {
     return (
@@ -42,10 +46,9 @@ export default function ChannelInfluenceGraph({ detail }: Props) {
         </span>
       </div>
       
-      {/* CRITICAL: overflow: hidden and fixed height contain the canvas */}
       <div 
         className="border border-secondary border-dashed rounded bg-opacity-10 bg-dark flex-grow-1" 
-        style={{ height: "400px", width: "100%", borderRadius: "0.375rem", overflow: "hidden", position: "relative" }}
+        style={{ height: "320px", width: "100%", borderRadius: "0.375rem", overflow: "hidden", position: "relative" }}
       >
         <ForceGraph2D
           ref={fgRef}
@@ -63,8 +66,8 @@ export default function ChannelInfluenceGraph({ detail }: Props) {
       
       <div className="mt-2 small text-muted d-flex flex-wrap gap-3">
         <span><span className="badge bg-warning text-dark me-1" style={{fontSize: '0.6rem'}}>●</span> Channel</span>
-        <span><span style={{ borderBottom: "2px solid rgba(77, 163, 255, 0.6)", display: 'inline-block', width: '15px', marginRight: '4px' }}></span> Direct Influence</span>
-        <span><span style={{ borderBottom: "2px dashed rgba(77, 163, 255, 0.6)", display: 'inline-block', width: '15px', marginRight: '4px' }}></span> 1-Hop Skip (Mocked)</span>
+        <span><span style={{ borderBottom: "2px solid rgba(77, 163, 255, 0.6)", display: 'inline-block', width: '15px', marginRight: '4px' }}></span>Direct Influence</span>
+        <span><span style={{ borderBottom: "2px dashed rgba(77, 163, 255, 0.6)", display: 'inline-block', width: '15px', marginRight: '4px' }}></span>Mention</span>
       </div>
     </div>
   );

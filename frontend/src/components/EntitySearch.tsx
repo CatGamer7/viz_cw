@@ -13,8 +13,10 @@ export default function EntitySearch({ now, value, onChange }: Props) {
   const [hits, setHits] = useState<AutocompleteHit[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  
   const timer = useRef<number | null>(null);
   const reqId = useRef(0);
+  const justPicked = useRef(false); // Tracks if the last change was a selection
 
   useEffect(() => setQ(value ?? ""), [value]);
 
@@ -22,20 +24,36 @@ export default function EntitySearch({ now, value, onChange }: Props) {
     if (timer.current) window.clearTimeout(timer.current);
     const term = q.trim();
     if (term.length < 2) { setHits([]); setOpen(false); return; }
+    
     timer.current = window.setTimeout(async () => {
       const id = ++reqId.current;
       setLoading(true);
       try {
         const h = await fetchAutocomplete(now.toISOString(), term);
-        if (id === reqId.current) { setHits(h); setOpen(true); }
+        if (id === reqId.current) { 
+          setHits(h); 
+          // Only open if the user didn't just pick an item
+          if (!justPicked.current) setOpen(true); 
+        }
       } catch { /* silent */ }
       finally { if (id === reqId.current) setLoading(false); }
     }, 250);
     return () => { if (timer.current) window.clearTimeout(timer.current); };
   }, [q, now]);
 
-  const pick = (e: string) => { onChange(e); setQ(e); setOpen(false); };
-  const clear = () => { onChange(null); setQ(""); setHits([]); setOpen(false); };
+  const pick = (e: string) => { 
+    onChange(e); 
+    setQ(e); 
+    setOpen(false); 
+    justPicked.current = true; // Block dropdown from reopening
+  };
+  
+  const clear = () => { 
+    onChange(null); 
+    setQ(""); 
+    setHits([]); 
+    setOpen(false); 
+  };
 
   return (
     <div className="my-2 position-relative">
@@ -45,7 +63,10 @@ export default function EntitySearch({ now, value, onChange }: Props) {
           className="form-control"
           placeholder="Type at least 2 characters…"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            justPicked.current = false; // Re-enable dropdown when user types
+          }}
           onFocus={() => hits.length > 0 && setOpen(true)}
         />
         {loading && (

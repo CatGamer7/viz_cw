@@ -10,12 +10,19 @@ export interface Bin {
 export interface Prediction { target_day: string; count: number | null; model_ok: boolean; }
 export interface Warning { emotion: string; stdev: number; }
 export interface WordEntity { name: string; weight: number; }
+
+export interface GraphNode { id: string; label: string; val: number; }
+export interface GraphEdge { source: string; target: string; value: number; dashed?: boolean; }
+export interface ChannelGraph { nodes: GraphNode[]; edges: GraphEdge[]; }
+
 export interface DetailResponse {
   bins: Bin[];
   prediction: Prediction;
   features: Record<string, number>;
   warnings: Warning[];
   entities: WordEntity[];
+  channel_graph: ChannelGraph;
 }
+
 export interface AutocompleteHit { entity: string; event_count: number; }
 export interface Meta { min_ts: string | null; max_ts: string | null; }

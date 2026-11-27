@@ -9,7 +9,43 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.app-root { max-width: 1200px; }
+.app-root { 
+  max-width: 1200px; 
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  /* Natural scrolling is allowed */
+}
+
+/* ==========================================
+   DRILL-DOWN LAYOUT SHIFT (2x2 Grid)
+   ========================================== */
+.drilldown-grid {
+  display: flex;
+  flex-direction: column;
+  animation: fadeIn .25s ease;
+}
+
+.drilldown-widgets {
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* Two equal columns */
+  gap: 1rem;
+  width: 100%;
+}
+
+.widget-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0; /* Prevents grid blowout */
+}
+
+/* Shrink top components slightly when drill-down is active to save vertical space */
+.app-root.drill-down-active .counter-card,
+.app-root.drill-down-active .top-events-bar {
+  flex-shrink: 1;
+}
+/* ========================================== */
 
 /* Clock bar */
 .clock-bar {
@@ -69,7 +105,6 @@ body {
 .detail-card {
   background: linear-gradient(135deg, #131b26 0%, #0d1219 100%);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  animation: fadeIn .25s ease;
 }
 
 /* Entity cloud */

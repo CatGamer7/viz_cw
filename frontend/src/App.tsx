@@ -75,8 +75,12 @@ export default function App() {
     );
   }
 
+  const rootClassName = selectedUID 
+    ? "container-fluid py-3 app-root drill-down-active" 
+    : "container-fluid py-3 app-root";
+
   return (
-    <div className="container-fluid py-3 app-root">
+    <div className={rootClassName}>
       <ClockBar now={now} bounds={bounds} onCommit={setNow} />
       {error && <div className="alert alert-danger py-1 my-2 small">{error}</div>}
       {dashboard && <CountersRow counters={dashboard.counters} />}
@@ -90,7 +94,12 @@ export default function App() {
         />
       )}
       {selectedUID && (
-        <EventDetail eventUID={selectedUID} detail={detail} loading={detailLoading} />
+        <EventDetail 
+          eventUID={selectedUID} 
+          detail={detail} 
+          loading={detailLoading} 
+          onClear={() => setSelectedUID(null)} 
+        />
       )}
     </div>
   );

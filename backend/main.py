@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from psycopg_pool import ConnectionPool
 import queries as q
+from queries import autocomplete_entities  # Direct import to avoid shadowing the 'q' parameter
 from inference import holder
 from windows import (
     EMOTIONS, WARN_THRESHOLD, active_window, bin_plan, ensure_utc, lag_window,
@@ -99,7 +100,6 @@ def event_detail(event_uid: str, now: datetime):
             h = hashlib.md5(ent.encode("utf-8")).digest()
             cloud.append({"name": ent, "weight": (int.from_bytes(h[:4], "big") % 1000) / 1000.0})
 
-        # Fetch raw messages for the inspector
         messages = q.event_messages(conn, event_uid, start, end, limit=10)
             
         return {
@@ -109,17 +109,18 @@ def event_detail(event_uid: str, now: datetime):
             "warnings": warnings,
             "entities": cloud,
             "channel_graph": channel_graph,
-            "messages": messages, # NEW
+            "messages": messages,
         }
 
 @app.get("/api/entities/autocomplete")
-def autocomplete(now: datetime, q_str: str):
-    q_str = q_str.strip()
-    if len(q_str) < 2:
+def autocomplete(now: datetime, q: str):  # Parameter is 'q' to match frontend api.ts
+    q = q.strip()
+    if len(q) < 2:
         return []
     start, end = active_window(ensure_utc(now))
     with pool.connection() as conn:
-        return q.autocomplete_entities(conn, start, end, q_str)
+        # Use the directly imported function to avoid shadowing
+        return autocomplete_entities(conn, start, end, q)
 
 @app.get("/api/events/{event_uid}/interventions")
 def get_interventions(event_uid: str):

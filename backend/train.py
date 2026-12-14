@@ -1,6 +1,3 @@
-"""Train LGBM: stdev of 9 features over active 7-day window -> next-day count.
-   docker compose run --rm backend python train.py
-"""
 import os
 
 import joblib
